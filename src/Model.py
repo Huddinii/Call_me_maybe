@@ -2,7 +2,6 @@ from pydantic import BaseModel, ConfigDict
 from llm_sdk import Small_LLM_Model
 from typing import Any
 import json
-import numpy
 
 
 class Functions(BaseModel):
@@ -11,9 +10,9 @@ class Functions(BaseModel):
     parameters: dict[str, dict[str, str]]
     returns: dict[str, str]
 
-    def __dict__(self) -> dict[Any]:
-        return {"name": self.name, "description": self.description,
-                "parameters": self.parameters, "returns": self.returns}
+    # def __dict__(self) -> dict[Any]:
+    #     return {"name": self.name, "description": self.description,
+    #             "parameters": self.parameters, "returns": self.returns}
 
 
 class StructuredOut(BaseModel):
@@ -42,11 +41,10 @@ class Available(BaseModel):
 
     def generate_json(self) -> None:
         out = []
-        sum_fn = self.llm.encode("fn_sum")
-        print(sum_fn)
-        ids = sum_fn[0].tolist()
-        print(self.llm.decode(ids[0]), self.llm.decode(ids[1]))
-        constraints = [(5, "name:"), (100, "parameters:")]
+        # sum_fn = self.llm.encode("fn_sum")
+        # ids = sum_fn[0].tolist()
+        # print(self.llm.decode(ids[0]), self.llm.decode(ids[1]))
+        # constraints = [(5, "name:"), (100, "parameters:")]
         for t in self.tasks:
             result = {"prompt": t['prompt']}
             prompt = (f"Choose the best matching function and extract its"
@@ -54,12 +52,15 @@ class Available(BaseModel):
                       f"{json.dumps([vars(f) for f in self.functions])}"
                       f"\nTask: {t['prompt']}\n")
             # out_ids = []
+            # for f in self.functions:
+            #     print(f)
             prompt, name = self.get_name(prompt)
             result.update(name)
-            parameter = self.get_parameters(prompt, t,
-                                            [f for f in self.functions
-                                             if f.name == name][0])
-            result.update(parameter)
+            print([f for f in self.functions if f.name == name])
+            parameter = self.get_parameters(
+                    prompt, t,
+                    [f for f in self.functions if f.name == name])
+            # result.update(parameter)
             # in_ids = self.llm.encode(prompt)[0].tolist()
             # logits = self.llm.get_logits_from_input_ids(in_ids)
             # next_id = numpy.argmax(logits)
@@ -72,6 +73,7 @@ class Available(BaseModel):
         # encode function names
         mask = set()
         funcs = []
+        out_ids = []
         for f in self.functions:
             ids = self.llm.encode(f.name)[0].tolist()
             mask = mask.union(ids)
@@ -79,8 +81,23 @@ class Available(BaseModel):
         prompt = prompt + "Name: "
         in_ids = self.llm.encode(prompt)[0].tolist()
         # compare next logit to function name ids
-        for _ in range(50):
+        for i in range(50):
             logits = self.llm.get_logits_from_input_ids(in_ids)
+            filtered = [logits[x] for x in mask]
+            next = logits.index(max(filtered))
+            while len(filtered) > 0:
+                options = [x for x in funcs if i < len(x) and x[i] == next]
+                if len(options) == 0:
+                    filtered.remove(logits[next])
+                    next = logits.index(max(filtered))
+                else:
+                    break
+            out_ids.append(next)
+            in_ids.append(next)
+            print(self.llm.decode(out_ids))
+            if out_ids in funcs:
+                break
+        return (self.llm.decode(in_ids), {"name": self.llm.decode(out_ids)})
         # add result to list if compare is true
         # update prompt with next id
         # return final prompt and result
