@@ -56,10 +56,9 @@ class Available(BaseModel):
             #     print(f)
             prompt, name = self.get_name(prompt)
             result.update(name)
-            print([f for f in self.functions if f.name == name])
             parameter = self.get_parameters(
                     prompt, t,
-                    [f for f in self.functions if f.name == name])
+                    [f for f in self.functions if f.name == result["name"]][0])
             # result.update(parameter)
             # in_ids = self.llm.encode(prompt)[0].tolist()
             # logits = self.llm.get_logits_from_input_ids(in_ids)
@@ -78,34 +77,38 @@ class Available(BaseModel):
             ids = self.llm.encode(f.name)[0].tolist()
             mask = mask.union(ids)
             funcs.append(ids)
+        maxlen = 0
+        for f in funcs:
+            if len(f) > maxlen:
+                maxlen = len(f)
         prompt = prompt + "Name: "
         in_ids = self.llm.encode(prompt)[0].tolist()
         # compare next logit to function name ids
-        for i in range(50):
+        for i in range(maxlen):
             logits = self.llm.get_logits_from_input_ids(in_ids)
             filtered = [logits[x] for x in mask]
             next = logits.index(max(filtered))
             while len(filtered) > 0:
                 options = [x for x in funcs if i < len(x) and x[i] == next]
+                # add result to list if compare is true
                 if len(options) == 0:
                     filtered.remove(logits[next])
                     next = logits.index(max(filtered))
                 else:
                     break
+            # update prompt with next id
             out_ids.append(next)
             in_ids.append(next)
-            print(self.llm.decode(out_ids))
             if out_ids in funcs:
                 break
-        return (self.llm.decode(in_ids), {"name": self.llm.decode(out_ids)})
-        # add result to list if compare is true
-        # update prompt with next id
         # return final prompt and result
+        return (self.llm.decode(in_ids), {"name": self.llm.decode(out_ids)})
 
     def get_parameters(self, prompt: str, task: dict[str, str],
-                       func: str) -> dict[str, Any]:
+                       func: Functions) -> dict[str, Any]:
         # encode task
         # compare next logit to task ids
         # if correct check if return fits the function parameter type
         # if all parameters filled return result
-        ...
+        prompt = prompt + "\nParameters:\n"
+        print(prompt, task, func)
