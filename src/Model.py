@@ -47,8 +47,12 @@ class Available(BaseModel):
         # constraints = [(5, "name:"), (100, "parameters:")]
         for t in self.tasks:
             result = {"prompt": t['prompt']}
-            prompt = (f"Choose the best matching function and extract its"
-                      " arguments.\nAvailable functions:"
+            prompt = ("Rule: Choose the best matching function and extract its"
+                      " arguments. Answer exclusively with the matching"
+                      " function name or parameter. Always use proper regex"
+                      " sets when required. For replacement, if asked for a"
+                      " character, output only that character."
+                      "\nAvailable functions:"
                       f"{json.dumps([vars(f) for f in self.functions])}"
                       f"\nTask: {t['prompt']}\n")
             # out_ids = []
@@ -56,6 +60,7 @@ class Available(BaseModel):
             #     print(f)
             prompt, name = self.get_name(prompt)
             result.update(name)
+            print(result)
             parameter = self.get_parameters(
                     prompt, t,
                     [f for f in self.functions if f.name == result["name"]][0])
@@ -110,5 +115,14 @@ class Available(BaseModel):
         # compare next logit to task ids
         # if correct check if return fits the function parameter type
         # if all parameters filled return result
+        out = {}
         prompt = prompt + "\nParameters:\n"
-        print(prompt, task, func)
+        for p in func.parameters:
+            prompt = prompt + f"Parameter {p}: "
+            in_ids = self.llm.encode(prompt)[0].tolist()
+            for i in range(5):
+                logits = self.llm.get_logits_from_input_ids(in_ids)
+                next = logits.index(max(logits))
+                print(next)
+                print(self.llm.decode(next))
+        # print(prompt, task, func)
