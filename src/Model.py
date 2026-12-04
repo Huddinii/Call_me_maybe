@@ -115,14 +115,33 @@ class Available(BaseModel):
         # compare next logit to task ids
         # if correct check if return fits the function parameter type
         # if all parameters filled return result
-        out = {}
+        out = []
+        constraints = [(1, self.llm.encode("{\"")[0].tolist())]
+        for i, para in enumerate(func.parameters):
+            if i > 0:
+                constraints.append((1, self.llm.encode("\"")[0].tolist()))
+            para_ids = self.llm.encode(para + "\"")[0].tolist()
+            constraints.append((len(para_ids), para_ids))
+            constraints.append((1, self.llm.encode(":")[0].tolist()))
+            constraints.append((20, None))
+        print(constraints)
+        prompt = prompt + "\nUse the following structure:\n"
+        prompt = prompt + "{<parameter>: <value>[, <parameter>: <value>[...]]}"
         prompt = prompt + "\nParameters:\n"
-        for p in func.parameters:
-            prompt = prompt + f"Parameter {p}: "
-            in_ids = self.llm.encode(prompt)[0].tolist()
-            for i in range(5):
+        in_ids = self.llm.encode(prompt)[0].tolist()
+        for c in constraints:
+            for _ in range(c[0]):
+                print(c)
                 logits = self.llm.get_logits_from_input_ids(in_ids)
-                next = logits.index(max(logits))
-                print(next)
-                print(self.llm.decode(next))
+                if c[1] is not None:
+                    filtered = [logits[x] for x in c[1]]
+                    next = logits.index(max(filtered))
+                else:
+                    next = logits.index(max(logits))
+                in_ids.append(next)
+                out.append(next)
+                print(self.llm.decode(out))
+                if (self.llm.decode(next).find(",") != -1 or
+                        self.llm.decode(next).find("}") != -1):
+                    break
         # print(prompt, task, func)
