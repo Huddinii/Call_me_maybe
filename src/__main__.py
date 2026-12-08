@@ -23,6 +23,7 @@ else:
     m = Available(tasks=tasks, functions=functions, llm=llm,
                   out_path=args.output)
     m.generate_json()
+    m.print_out()
 
 
 # parser.parse_args(['--input'])

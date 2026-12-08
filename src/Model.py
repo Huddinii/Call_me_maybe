@@ -32,6 +32,7 @@ class Available(BaseModel):
     functions: list[Functions]
     llm: Small_LLM_Model
     out_path: str
+    out: list[StructuredOut] = []
 
     def __str__(self) -> str:
         func = ""
@@ -40,7 +41,6 @@ class Available(BaseModel):
         return str(self.tasks) + "\n" + str(func)
 
     def generate_json(self) -> None:
-        out = []
         # sum_fn = self.llm.encode("fn_sum")
         # ids = sum_fn[0].tolist()
         # print(self.llm.decode(ids[0]), self.llm.decode(ids[1]))
@@ -60,18 +60,34 @@ class Available(BaseModel):
             #     print(f)
             prompt, name = self.get_name(prompt)
             result.update(name)
-            print(result)
+            # print(result)
             parameter = self.get_parameters(
                     prompt, t,
                     [f for f in self.functions if f.name == result["name"]][0])
-            # result.update(parameter)
+            print(parameter)
+            result.update({"parameter": parameter})
             # in_ids = self.llm.encode(prompt)[0].tolist()
             # logits = self.llm.get_logits_from_input_ids(in_ids)
             # next_id = numpy.argmax(logits)
             # in_ids.append(next_id)
             # out_ids.append(next_id)
-            out.append(result)
             # print(self.llm.decode(out_ids))
+            self.out.append(result)
+
+    def print_out(self) -> None:
+        # out = [{"name": "ft_greet", "prompt": "test", "parameters": {"a": 1, "b": 2}}]
+        try:
+            open(self.out_path, "x")
+        except FileExistsError:
+            ...
+        try:
+            with open(self.out_path, "w") as f:
+                json.dump(self.out, f, indent=4)
+        except PermissionError as e:
+            print(e)
+        except FileNotFoundError as e:
+            print(e)
+        # print(self.out)
 
     def get_name(self, prompt: str) -> tuple[str, dict[str, str]]:
         # encode function names
@@ -124,14 +140,14 @@ class Available(BaseModel):
             constraints.append((len(para_ids), para_ids))
             constraints.append((1, self.llm.encode(":")[0].tolist()))
             constraints.append((20, None))
-        print(constraints)
+        # print(constraints)
         prompt = prompt + "\nUse the following structure:\n"
         prompt = prompt + "{<parameter>: <value>[, <parameter>: <value>[...]]}"
         prompt = prompt + "\nParameters:\n"
         in_ids = self.llm.encode(prompt)[0].tolist()
         for c in constraints:
             for _ in range(c[0]):
-                print(c)
+                # print(c)
                 logits = self.llm.get_logits_from_input_ids(in_ids)
                 if c[1] is not None:
                     filtered = [logits[x] for x in c[1]]
@@ -140,8 +156,9 @@ class Available(BaseModel):
                     next = logits.index(max(logits))
                 in_ids.append(next)
                 out.append(next)
-                print(self.llm.decode(out))
+                # print(self.llm.decode(out))
                 if (self.llm.decode(next).find(",") != -1 or
                         self.llm.decode(next).find("}") != -1):
                     break
+        return eval(self.llm.decode(out))
         # print(prompt, task, func)
