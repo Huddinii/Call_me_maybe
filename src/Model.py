@@ -15,8 +15,7 @@ class Functions(BaseModel):
         for p in self.parameters.values():
             if "type" not in p.keys():
                 raise ValueError(f"Parameter {p}: Missing 'type' field")
-            if p["type"] == "int":
-                p.update({"type": "float"})
+        return self
 
 
 class Available(BaseModel):
@@ -33,8 +32,9 @@ class Available(BaseModel):
         for t in self.tasks:
             if "prompt" not in t.keys():
                 raise ValueError(f"Task {t}: Missing 'prompt' field.")
-            if len(t["prompt"]) < 10:
+            if len(t["prompt"]) < 5:
                 raise ValueError(f"Task {t}: Prompt too short.")
+        return self
 
     def __str__(self) -> str:
         func = ""
@@ -44,7 +44,7 @@ class Available(BaseModel):
 
     def generate_json(self) -> None:
         for t in self.tasks:
-            result = {"prompt": t['prompt']}
+            result: dict[str, Any] = {"prompt": t['prompt']}
             prompt = ("Rule: Choose the best matching function and extract its"
                       " arguments. Answer exclusively with the matching"
                       " function name or parameter. Always use proper regex"
@@ -72,7 +72,7 @@ class Available(BaseModel):
 
     def get_name(self, prompt: str) -> tuple[str, dict[str, str]]:
         # encode function names
-        mask = set()
+        mask: set[int] = set()
         funcs = []
         out_ids = []
         for f in self.functions:

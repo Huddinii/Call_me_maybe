@@ -24,3 +24,4 @@ clean:
 
 lint:
 	@uv run -m flake8 . --exclude llm_sdk
+	@uv run -m mypy . --exclude llm_sdk
