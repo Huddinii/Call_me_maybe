@@ -24,6 +24,8 @@ except json.decoder.JSONDecodeError as e:
     print(e)
 except ValidationError as e:
     print(e)
+except PermissionError as e:
+    print(e)
 else:
     m.generate_json()
     m.print_out()

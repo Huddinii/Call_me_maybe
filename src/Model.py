@@ -5,6 +5,7 @@ import json
 
 
 class Functions(BaseModel):
+    """The possible functions pulled from JSON."""
     name: str = Field(pattern=r"^fn_[a-zA-Z0-9_]+$")
     description: str = Field(min_length=1)
     parameters: dict[str, dict[str, str]]
@@ -12,6 +13,7 @@ class Functions(BaseModel):
 
     @model_validator(mode='after')
     def validate_func(self) -> "Functions":
+        """Validates the functions"""
         for p in self.parameters.values():
             if "type" not in p.keys():
                 raise ValueError(f"Parameter {p}: Missing 'type' field")
@@ -19,6 +21,8 @@ class Functions(BaseModel):
 
 
 class Available(BaseModel):
+    """Stores all the Tasks, Functions and outputs. Uses a provided LLM
+    Model to produce output."""
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     tasks: list[dict[str, str]]
@@ -29,6 +33,7 @@ class Available(BaseModel):
 
     @model_validator(mode='after')
     def validate_tasks(self) -> "Available":
+        """Validates the provided tasks."""
         for t in self.tasks:
             if "prompt" not in t.keys():
                 raise ValueError(f"Task {t}: Missing 'prompt' field.")
@@ -37,12 +42,15 @@ class Available(BaseModel):
         return self
 
     def __str__(self) -> str:
+        """Prints the stored functions when using str() on instance
+        of the class."""
         func = ""
         for f in self.functions:
             func = func + str(vars(f)) + "\n"
         return str(self.tasks) + "\n" + str(func)
 
     def generate_json(self) -> None:
+        """Generates a output dictionary that can be turned to JSON."""
         for t in self.tasks:
             result: dict[str, Any] = {"prompt": t['prompt']}
             prompt = ("Rule: Choose the best matching function and extract its"
@@ -62,6 +70,7 @@ class Available(BaseModel):
             self.out.append(result)
 
     def print_out(self) -> None:
+        """Prints the out dictionary to a file."""
         try:
             with open(self.out_path, "w") as f:
                 json.dump(self.out, f, indent=4)
@@ -71,6 +80,7 @@ class Available(BaseModel):
             print(e)
 
     def get_name(self, prompt: str) -> tuple[str, dict[str, str]]:
+        """Finds the correct function name from the provided prompt."""
         # encode function names
         mask: set[int] = set()
         funcs = []
@@ -108,6 +118,7 @@ class Available(BaseModel):
 
     def get_parameters(self, prompt: str, task: dict[str, str],
                        func: Functions) -> dict[str, Any]:
+        """Finds the function parameters from the provided prompt."""
         out = []
         if len(func.parameters) == 0:
             return {}
