@@ -68,6 +68,10 @@ class Available(BaseModel):
                     [f for f in self.functions if f.name == result["name"]][0])
             result.update({"parameter": parameter})
             self.out.append(result)
+            for p in result["parameter"].keys():
+                if type(result["parameter"][p]) is int:
+                    result["parameter"].update(
+                            {p: float(result["parameter"][p])})
 
     def print_out(self) -> None:
         """Prints the out dictionary to a file."""
