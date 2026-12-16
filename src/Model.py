@@ -121,7 +121,7 @@ class Available(BaseModel):
         return (self.llm.decode(in_ids), {"name": self.llm.decode(out_ids)})
 
     def get_parameters(self, prompt: str, task: dict[str, str],
-                       func: Functions) -> dict[str, Any]:
+                       func: Functions) -> Any:
         """Finds the function parameters from the provided prompt."""
         out = []
         if len(func.parameters) == 0:
